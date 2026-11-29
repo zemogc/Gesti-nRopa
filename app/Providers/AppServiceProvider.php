@@ -23,8 +23,10 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         RateLimiter::for('api', function (Request $request) {
+            // El limitador corre antes que la autenticacion de la ruta: con el guard por defecto
+            // (web, sin sesion en la API) el usuario del token nunca se veia y todo se contaba por IP
             return Limit::perMinute(config('gestion.limite_por_minuto'))
-                ->by($request->user()?->id ?: $request->ip());
+                ->by($request->user('sanctum')?->id ?: $request->ip());
         });
     }
 }

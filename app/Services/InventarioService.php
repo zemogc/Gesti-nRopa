@@ -29,8 +29,15 @@ class InventarioService
         ] + $extra);
     }
 
+    /**
+     * Debe llamarse dentro de una transaccion: relee el stock con bloqueo de fila, porque el
+     * modelo recibido puede estar desactualizado (una venta entre su carga y este punto) y el
+     * kardex guardaria un stock resultante que no existe.
+     */
     public function reabastecer(Producto $producto, int $cantidad, ?int $proveedorId = null, ?string $nota = null): Producto
     {
+        $producto->setRawAttributes(Producto::lockForUpdate()->findOrFail($producto->getKey())->getAttributes(), true);
+
         $producto->increment('stock', $cantidad, array_filter(['proveedor_id' => $proveedorId]));
 
         $this->registrar($producto, MovimientoStock::REABASTECIMIENTO, $cantidad, [
