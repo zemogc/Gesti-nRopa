@@ -23,7 +23,8 @@ class ProductoRequest extends ApiRequest
             'precio' => ['required', 'numeric', 'min:0', 'max:9999999999.99'],
             'categoria_id' => ['required', 'integer', 'exists:categorias,id'],
             'proveedor_id' => ['nullable', 'integer', 'exists:proveedores,id'],
-            'stock' => ['required', 'integer', 'min:0'],
+            // Tope de una columna INTEGER: un valor mayor daba 500 en MySQL en vez de 422
+            'stock' => ['required', 'integer', 'min:0', 'max:2147483647'],
             'activo' => ['boolean'],
         ];
     }
