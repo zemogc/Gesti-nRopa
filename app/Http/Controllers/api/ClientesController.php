@@ -7,6 +7,7 @@ use App\Http\Requests\ClienteRequest;
 use App\Models\Cliente;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class ClientesController extends Controller
 {
@@ -52,14 +53,25 @@ class ClientesController extends Controller
 
     public function destroy(Cliente $cliente): JsonResponse
     {
-        // La llave foranea borra en cascada: se impide para no perder el historial de ventas
-        if ($cliente->ventas()->exists()) {
+        // La llave foranea borra en cascada: se impide para no perder el historial de ventas.
+        // Se comprueba y se borra con el cliente bloqueado: una venta nueva bloquea la fila del
+        // cliente al insertarse (chequeo de la llave foranea), asi que o el borrado la espera y
+        // la ve, o la venta espera y falla por la llave en vez de borrarse en cascada.
+        $borrado = DB::transaction(function () use ($cliente) {
+            $cliente = Cliente::lockForUpdate()->findOrFail($cliente->getKey());
+
+            if ($cliente->ventas()->exists()) {
+                return false;
+            }
+
+            return $cliente->delete();
+        });
+
+        if (! $borrado) {
             return response()->json([
                 'message' => 'No se puede eliminar el cliente porque tiene ventas registradas.',
             ], 409);
         }
-
-        $cliente->delete();
 
         return response()->json([
             'success' => true,

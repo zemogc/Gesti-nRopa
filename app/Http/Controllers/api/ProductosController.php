@@ -119,14 +119,26 @@ class ProductosController extends Controller
 
     public function destroy(Producto $producto): JsonResponse
     {
-        // La llave foranea borra en cascada: se impide para no perder el historial de ventas
-        if ($producto->ventas()->exists()) {
+        // La llave foranea borra en cascada: se impide para no perder el historial de ventas.
+        // Se comprueba y se borra con el producto bloqueado, el mismo bloqueo que toma una venta
+        // (VentaService): sin el, una venta confirmada entre la comprobacion y el DELETE se
+        // borraria en cascada junto con su kardex. Con el, la venta espera y luego no encuentra
+        // el producto, o el borrado espera a la venta y la ve.
+        $borrado = DB::transaction(function () use ($producto) {
+            $producto = Producto::lockForUpdate()->findOrFail($producto->getKey());
+
+            if ($producto->ventas()->exists()) {
+                return false;
+            }
+
+            return $producto->delete();
+        });
+
+        if (! $borrado) {
             return response()->json([
                 'message' => 'No se puede eliminar el producto porque tiene ventas registradas. Puedes desactivarlo con "activo": false.',
             ], 409);
         }
-
-        $producto->delete();
 
         return response()->json([
             'success' => true,
