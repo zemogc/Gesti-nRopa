@@ -27,6 +27,7 @@ class ProductosController extends Controller
     {
         $request->validate([
             'activo' => ['nullable', 'boolean'],
+            'buscar' => ['nullable', 'string', 'max:100'], // ?buscar[]=x daba 500 (Array to string)
             'talla' => ['nullable', 'string'],
         ]);
 

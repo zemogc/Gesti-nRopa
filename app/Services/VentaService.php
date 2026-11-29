@@ -33,6 +33,7 @@ class VentaService
     public function actualizar(Venta $venta, array $datos): Venta
     {
         return DB::transaction(function () use ($venta, $datos) {
+            $venta = $this->bloquearVenta($venta);
             $cantidadAnterior = $venta->cantidad;
 
             // Primero se devuelve el stock de la venta original y luego se descuenta el nuevo
@@ -54,7 +55,15 @@ class VentaService
             $precioUnitario = $mismoProducto ? $venta->precio_unitario : null;
 
             $datos['fecha_venta'] ??= $venta->fecha_venta?->toDateString();
-            $venta->update($this->completarDatos($datos, $producto, $precioUnitario));
+            $nuevos = $this->completarDatos($datos, $producto, $precioUnitario);
+            // Sin cambio de producto ni de cantidad se conserva el total registrado: las ventas
+            // anteriores a precio_unitario guardaban el total que mando el cliente (descuentos
+            // incluidos) y recalcularlo desde un precio redondeado cambiaba el dinero al editar
+            // solo el cliente o la fecha (100,00 -> 99,99).
+            if ($mismoProducto && (int) $datos['cantidad'] === (int) $cantidadAnterior) {
+                $nuevos['total'] = $venta->total;
+            }
+            $venta->update($nuevos);
 
             $referencia = ['venta_id' => $venta->id];
 
@@ -72,6 +81,7 @@ class VentaService
     public function anular(Venta $venta): void
     {
         DB::transaction(function () use ($venta) {
+            $venta = $this->bloquearVenta($venta);
             $producto = $this->bloquearProducto($venta->producto_id);
             $producto->increment('stock', $venta->cantidad);
 
@@ -79,6 +89,15 @@ class VentaService
 
             $venta->delete();
         });
+    }
+
+    /**
+     * Relee la venta bloqueada: dos peticiones simultaneas sobre la misma venta (doble clic)
+     * no deben devolver o descontar stock con una cantidad que ya cambio o una venta ya anulada.
+     */
+    private function bloquearVenta(Venta $venta): Venta
+    {
+        return Venta::lockForUpdate()->findOrFail($venta->getKey());
     }
 
     private function bloquearProducto(int|string $id): Producto

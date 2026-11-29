@@ -15,6 +15,8 @@ class ClientesController extends Controller
      */
     public function index(Request $request): JsonResponse
     {
+        $request->validate(['buscar' => ['nullable', 'string', 'max:100']]); // ?buscar[]=x daba 500
+
         $clientes = Cliente::query()
             ->when($request->query('buscar'), function ($query, $buscar) {
                 $query->where(function ($query) use ($buscar) {

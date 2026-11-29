@@ -226,4 +226,19 @@ class ProductoApiTest extends TestCase
 
         $this->assertModelExists($venta);
     }
+
+    public function test_stock_fuera_del_rango_de_la_columna_es_422(): void
+    {
+        $categoria = Categoria::factory()->create();
+
+        $this->postJson('/api/productos', [
+            'nombre' => 'Jean',
+            'descripcion' => 'x',
+            'precio' => 100,
+            'categoria_id' => $categoria->id,
+            'stock' => 3000000000,
+        ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['stock']);
+    }
 }
