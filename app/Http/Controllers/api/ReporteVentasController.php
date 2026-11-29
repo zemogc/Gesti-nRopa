@@ -51,6 +51,13 @@ class ReporteVentasController extends Controller
             ]);
         }
 
+        // Sin tope, ?desde=0001-01-01 generaba ~24.000 periodos y agotaba la memoria de PHP
+        if ($porMes && $desde->diffInMonths($hasta) >= 120) {
+            throw ValidationException::withMessages([
+                'desde' => 'Para agrupar por mes el rango no puede superar 10 anos.',
+            ]);
+        }
+
         $formato = $porMes ? 'Y-m' : 'Y-m-d';
 
         $ventas = Venta::query()
