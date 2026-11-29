@@ -87,4 +87,27 @@ class ReporteVentasApiTest extends TestCase
         $this->assertStringContainsString(';2026-02-01;"Ana Gómez";', $lineas[1]);
         $this->assertStringEndsWith(';Jean;JEAN-32;2;100.00', $lineas[1]);
     }
+
+    public function test_por_mes_sin_desde_cubre_12_meses_aunque_hoy_sea_31(): void
+    {
+        // Antes: el 31 de marzo, subMonths(11) caía en mayo del año anterior y faltaba abril.
+        $this->travelTo('2026-03-31 10:00:00');
+
+        $this->getJson('/api/resumen/ventas?agrupar=mes')
+            ->assertOk()
+            ->assertJsonPath('desde', '2025-04-01')
+            ->assertJsonCount(12, 'periodos');
+    }
+
+    public function test_exportar_neutraliza_formulas_en_textos(): void
+    {
+        $cliente = Cliente::factory()->create(['nombre' => '=HYPERLINK("http://x")', 'apellido' => 'Ruiz']);
+        $producto = Producto::factory()->create(['nombre' => '@SUM(A1)', 'sku' => 'SKU-1', 'precio' => 10]);
+        Venta::factory()->for($cliente)->for($producto)->create(['fecha_venta' => '2026-02-01', 'cantidad' => 1]);
+
+        $csv = $this->get('/api/ventas/exportar?hasta=2026-02-28')->assertOk()->streamedContent();
+
+        $this->assertStringContainsString('"\'=HYPERLINK(""http://x"") Ruiz"', $csv);
+        $this->assertStringContainsString(";'@SUM(A1);", $csv);
+    }
 }
