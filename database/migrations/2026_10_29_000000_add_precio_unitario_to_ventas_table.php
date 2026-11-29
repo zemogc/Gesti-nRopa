@@ -22,7 +22,7 @@ return new class extends Migration
 
         DB::table('ventas')
             ->where('cantidad', '>', 0)
-            ->update(['precio_unitario' => DB::raw('ROUND(total / cantidad, 2)')]);
+            ->update(['precio_unitario' => DB::raw('ROUND(total * 1.0 / cantidad, 2)')]); // * 1.0: en SQLite total / cantidad era division entera
     }
 
     /**

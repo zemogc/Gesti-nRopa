@@ -54,7 +54,15 @@ class VentaService
             $precioUnitario = $mismoProducto ? $venta->precio_unitario : null;
 
             $datos['fecha_venta'] ??= $venta->fecha_venta?->toDateString();
-            $venta->update($this->completarDatos($datos, $producto, $precioUnitario));
+            $nuevos = $this->completarDatos($datos, $producto, $precioUnitario);
+            // Sin cambio de producto ni de cantidad se conserva el total registrado: las ventas
+            // anteriores a precio_unitario guardaban el total que mando el cliente (descuentos
+            // incluidos) y recalcularlo desde un precio redondeado cambiaba el dinero al editar
+            // solo el cliente o la fecha (100,00 -> 99,99).
+            if ($mismoProducto && (int) $datos['cantidad'] === (int) $cantidadAnterior) {
+                $nuevos['total'] = $venta->total;
+            }
+            $venta->update($nuevos);
 
             $referencia = ['venta_id' => $venta->id];
 
