@@ -33,6 +33,7 @@ class VentaService
     public function actualizar(Venta $venta, array $datos): Venta
     {
         return DB::transaction(function () use ($venta, $datos) {
+            $venta = $this->bloquearVenta($venta);
             $cantidadAnterior = $venta->cantidad;
 
             // Primero se devuelve el stock de la venta original y luego se descuenta el nuevo
@@ -72,6 +73,7 @@ class VentaService
     public function anular(Venta $venta): void
     {
         DB::transaction(function () use ($venta) {
+            $venta = $this->bloquearVenta($venta);
             $producto = $this->bloquearProducto($venta->producto_id);
             $producto->increment('stock', $venta->cantidad);
 
@@ -79,6 +81,15 @@ class VentaService
 
             $venta->delete();
         });
+    }
+
+    /**
+     * Relee la venta bloqueada: dos peticiones simultaneas sobre la misma venta (doble clic)
+     * no deben devolver o descontar stock con una cantidad que ya cambio o una venta ya anulada.
+     */
+    private function bloquearVenta(Venta $venta): Venta
+    {
+        return Venta::lockForUpdate()->findOrFail($venta->getKey());
     }
 
     private function bloquearProducto(int|string $id): Producto

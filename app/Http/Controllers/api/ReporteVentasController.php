@@ -26,9 +26,11 @@ class ReporteVentasController extends Controller
         ]);
 
         $porMes = $request->query('agrupar') === 'mes';
-        $hasta = Carbon::parse($request->query('hasta', today()));
+        // La regla "date" admite fechas con hora: se normalizan al inicio del dia para que
+        // los periodos generados cubran el mismo rango que la consulta
+        $hasta = Carbon::parse($request->query('hasta', today()))->startOfDay();
         $desde = $request->filled('desde')
-            ? Carbon::parse($request->query('desde'))
+            ? Carbon::parse($request->query('desde'))->startOfDay()
             : ($porMes ? $hasta->copy()->subMonths(11)->startOfMonth() : $hasta->copy()->subDays(29));
 
         // Sin ?hasta, la regla after_or_equal no se evalua: se valida contra hoy
