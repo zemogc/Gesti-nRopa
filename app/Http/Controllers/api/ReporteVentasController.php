@@ -29,7 +29,8 @@ class ReporteVentasController extends Controller
         $hasta = Carbon::parse($request->query('hasta', today()));
         $desde = $request->filled('desde')
             ? Carbon::parse($request->query('desde'))
-            : ($porMes ? $hasta->copy()->subMonths(11)->startOfMonth() : $hasta->copy()->subDays(29));
+            // startOfMonth antes de restar: desde un día 31, subMonths se desborda y salta un mes
+            : ($porMes ? $hasta->copy()->startOfMonth()->subMonths(11) : $hasta->copy()->subDays(29));
 
         // Sin ?hasta, la regla after_or_equal no se evalua: se valida contra hoy
         if ($desde->gt($hasta)) {

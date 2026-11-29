@@ -42,10 +42,10 @@ class VentasController extends Controller
                 fputcsv($salida, [
                     $venta->id,
                     $venta->fecha_venta?->format('Y-m-d'),
-                    trim("{$venta->cliente?->nombre} {$venta->cliente?->apellido}"),
-                    $venta->cliente?->email,
-                    $venta->producto?->nombre,
-                    $venta->producto?->sku,
+                    self::celdaSegura(trim("{$venta->cliente?->nombre} {$venta->cliente?->apellido}")),
+                    self::celdaSegura($venta->cliente?->email),
+                    self::celdaSegura($venta->producto?->nombre),
+                    self::celdaSegura($venta->producto?->sku),
                     $venta->cantidad,
                     $venta->total,
                 ], ';');
@@ -53,6 +53,19 @@ class VentasController extends Controller
 
             fclose($salida);
         }, 'ventas-'.now()->format('Y-m-d').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    /**
+     * Evita la inyección de fórmulas al abrir el CSV en Excel: un texto que empieza
+     * con = + - @ o tabulador se exporta precedido de un apóstrofo.
+     */
+    private static function celdaSegura(?string $valor): ?string
+    {
+        if ($valor !== null && $valor !== '' && str_contains("=+-@\t\r", $valor[0])) {
+            return "'".$valor;
+        }
+
+        return $valor;
     }
 
     public function store(VentaRequest $request): JsonResponse
