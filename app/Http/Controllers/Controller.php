@@ -40,4 +40,16 @@ abstract class Controller
             ],
         ]);
     }
+
+    /**
+     * Filtra por las filas cuya columna contiene el texto, tratando "%" y "_" como caracteres
+     * normales y no como comodines de LIKE. Se usa "!" como escape porque la barra invertida
+     * se interpreta distinto en SQLite y en MySQL.
+     */
+    protected function contiene(Builder $consulta, string $columna, string $texto, string $boolean = 'and'): Builder
+    {
+        $patron = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $texto).'%';
+
+        return $consulta->whereRaw("{$consulta->getGrammar()->wrap($columna)} like ? escape '!'", [$patron], $boolean);
+    }
 }
