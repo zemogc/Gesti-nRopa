@@ -25,7 +25,10 @@ class ProductosController extends Controller
      */
     public function index(Request $request): JsonResponse
     {
-        $request->validate(['activo' => ['nullable', 'boolean']]);
+        $request->validate([
+            'activo' => ['nullable', 'boolean'],
+            'buscar' => ['nullable', 'string', 'max:100'], // ?buscar[]=x daba 500 (Array to string)
+        ]);
 
         $productos = $this->consulta()
             ->when($request->filled('activo'), fn ($query) => $query->where('activo', $request->boolean('activo')))
