@@ -28,14 +28,16 @@ class ProductosController extends Controller
         $request->validate([
             'activo' => ['nullable', 'boolean'],
             'buscar' => ['nullable', 'string', 'max:100'], // ?buscar[]=x daba 500 (Array to string)
+            'talla' => ['nullable', 'string'],
         ]);
 
         $productos = $this->consulta()
             ->when($request->filled('activo'), fn ($query) => $query->where('activo', $request->boolean('activo')))
             ->when($request->query('buscar'), fn ($query, $buscar) => $query->where(
-                fn ($query) => $query->where('nombre', 'like', "%{$buscar}%")->orWhere('sku', $buscar)
+                // El SKU y la talla se guardan en mayusculas (ver ProductoRequest)
+                fn ($query) => $this->contiene($query, 'nombre', $buscar)->orWhere('sku', mb_strtoupper($buscar))
             ))
-            ->when($request->query('talla'), fn ($query, $talla) => $query->where('talla', $talla))
+            ->when($request->query('talla'), fn ($query, $talla) => $query->where('talla', mb_strtoupper($talla)))
             ->when($request->query('color'), fn ($query, $color) => $query->where('color', $color))
             ->when($request->query('categoria_id'), fn ($query, $categoria) => $query->where('categoria_id', $categoria))
             ->when($request->query('proveedor_id'), fn ($query, $proveedor) => $query->where('proveedor_id', $proveedor))

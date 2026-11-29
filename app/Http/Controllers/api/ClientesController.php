@@ -20,9 +20,9 @@ class ClientesController extends Controller
         $clientes = Cliente::query()
             ->when($request->query('buscar'), function ($query, $buscar) {
                 $query->where(function ($query) use ($buscar) {
-                    $query->where('nombre', 'like', "%{$buscar}%")
-                        ->orWhere('apellido', 'like', "%{$buscar}%")
-                        ->orWhere('email', 'like', "%{$buscar}%");
+                    $this->contiene($query, 'nombre', $buscar);
+                    $this->contiene($query, 'apellido', $buscar, 'or');
+                    $this->contiene($query, 'email', $buscar, 'or');
                 });
             })
             ->orderBy('apellido')
