@@ -18,6 +18,10 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware) {
         // Limitador 'api' definido en AppServiceProvider
         $middleware->throttleApi();
+        // Sin ruta "login": el valor por defecto (route('login')) se evaluaba en auth:sanctum cuando el
+        // cliente no enviaba "Accept: application/json" y /api/auth/logout o /api/user respondian 500
+        // en vez de 401 (p. ej. al cerrar sesion con un token ya revocado). La API responde JSON siempre.
+        $middleware->redirectGuestsTo(fn (Request $request) => $request->is('api/*') ? null : route('login'));
         $middleware->api(append: [JsonLegible::class, RechazarUtf8Invalido::class]);
     })
     ->withExceptions(function (Exceptions $exceptions) {

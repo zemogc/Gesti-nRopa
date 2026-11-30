@@ -22,7 +22,9 @@ class AuthController extends Controller
             'dispositivo' => ['nullable', 'string', 'max:100'],
         ]);
 
-        $usuario = User::where('email', $datos['email'])->first();
+        // Sin distinguir mayusculas: en SQLite "=" si las distingue y "Admin@tienda.com" no encontraba
+        // al usuario creado como "admin@tienda.com" (el teclado del celular pone la primera en mayuscula)
+        $usuario = User::whereRaw('LOWER(email) = ?', [mb_strtolower($datos['email'])])->first();
 
         if (! $usuario || ! Hash::check($datos['password'], $usuario->password)) {
             throw ValidationException::withMessages([
