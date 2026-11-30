@@ -34,6 +34,9 @@ class VentaService
     {
         return DB::transaction(function () use ($venta, $datos) {
             $venta = $this->bloquearVenta($venta);
+            // En PATCH los campos no enviados se toman de la venta bloqueada: con los de una copia
+            // anterior, editar solo el cliente revertia la cantidad que otra peticion acababa de cambiar
+            $datos += $venta->only(['producto_id', 'cliente_id', 'cantidad']);
             $cantidadAnterior = $venta->cantidad;
 
             // Primero se devuelve el stock de la venta original y luego se descuenta el nuevo

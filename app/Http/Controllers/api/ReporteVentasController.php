@@ -28,9 +28,9 @@ class ReporteVentasController extends Controller
         $porMes = $request->query('agrupar') === 'mes';
         // La regla "date" admite fechas con hora: se normalizan al inicio del dia para que
         // los periodos generados cubran el mismo rango que la consulta
-        $hasta = Carbon::parse($request->query('hasta', today()))->startOfDay();
+        $hasta = self::dia($request->query('hasta', today()));
         $desde = $request->filled('desde')
-            ? Carbon::parse($request->query('desde'))->startOfDay()
+            ? self::dia($request->query('desde'))
             // startOfMonth antes de restar: desde un día 31, subMonths se desborda y salta un mes
             : ($porMes ? $hasta->copy()->startOfMonth()->subMonths(11) : $hasta->copy()->subDays(29));
 
@@ -89,5 +89,15 @@ class ReporteVentasController extends Controller
             ],
             'periodos' => $periodos->values(),
         ]);
+    }
+
+    /**
+     * El dia de calendario escrito en el parametro, a las 00:00 en la zona de la aplicacion. Con un
+     * desfase ("2026-11-01T00:00:00-05:00") Carbon conservaba esa zona: CarbonPeriod compara instantes
+     * y el ultimo dia quedaba fuera de los periodos y de los totales aunque la consulta lo incluia.
+     */
+    private static function dia(string|Carbon $fecha): Carbon
+    {
+        return Carbon::parse($fecha)->shiftTimezone(config('app.timezone'))->startOfDay();
     }
 }
