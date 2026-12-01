@@ -16,7 +16,9 @@ class ResumenController extends Controller
      */
     public function __invoke(Request $request): JsonResponse
     {
-        $stockMinimo = $request->integer('stock_minimo', 5);
+        // Sin validar, "cinco" o un valor vacio se leian como 0 en vez de dar 422 o usar el valor por defecto
+        $request->validate(['stock_minimo' => ['nullable', 'integer', 'min:0']]);
+        $stockMinimo = $request->filled('stock_minimo') ? $request->integer('stock_minimo') : 5;
 
         $masVendidos = Venta::query()
             ->selectRaw('producto_id, SUM(cantidad) as unidades, SUM(total) as ingresos')

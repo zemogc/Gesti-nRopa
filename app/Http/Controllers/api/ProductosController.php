@@ -29,6 +29,8 @@ class ProductosController extends Controller
             'activo' => ['nullable', 'boolean'],
             'buscar' => ['nullable', 'string', 'max:100'], // ?buscar[]=x daba 500 (Array to string)
             'talla' => ['nullable', 'string'],
+            // Sin validar, "cinco" se leia como 0 y la respuesta traia solo los agotados
+            'stock_bajo' => ['nullable', 'integer', 'min:0'],
         ]);
 
         $productos = $this->consulta()
@@ -48,12 +50,12 @@ class ProductosController extends Controller
 
     public function store(ProductoRequest $request): JsonResponse
     {
-        $producto = DB::transaction(function () use ($request) {
+        $producto = $this->guardarUnico('sku', fn () => DB::transaction(function () use ($request) {
             $producto = Producto::create($request->validated());
             $this->inventario->registrar($producto, MovimientoStock::INICIAL, $producto->stock);
 
             return $producto;
-        });
+        }));
 
         return response()->json(['producto' => new ProductoResource($producto->load('categoria', 'proveedor'))], 201);
     }
@@ -69,13 +71,13 @@ class ProductosController extends Controller
 
     public function update(ProductoRequest $request, Producto $producto): JsonResponse
     {
-        DB::transaction(function () use ($request, $producto) {
+        $this->guardarUnico('sku', fn () => DB::transaction(function () use ($request, $producto) {
             $stockAnterior = $producto->stock;
             $producto->update($request->validated());
 
             // Un cambio directo del stock queda registrado como ajuste manual
             $this->inventario->registrar($producto, MovimientoStock::AJUSTE, $producto->stock - $stockAnterior);
-        });
+        }));
 
         return response()->json(['producto' => new ProductoResource($producto->load('categoria', 'proveedor'))]);
     }

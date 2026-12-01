@@ -33,7 +33,7 @@ class ClientesController extends Controller
 
     public function store(ClienteRequest $request): JsonResponse
     {
-        $cliente = Cliente::create($request->validated());
+        $cliente = $this->guardarUnico('email', fn () => Cliente::create($request->validated()));
 
         return response()->json(['cliente' => $cliente], 201);
     }
@@ -45,7 +45,7 @@ class ClientesController extends Controller
 
     public function update(ClienteRequest $request, Cliente $cliente): JsonResponse
     {
-        $cliente->update($request->validated());
+        $this->guardarUnico('email', fn () => $cliente->update($request->validated()));
 
         return response()->json(['cliente' => $cliente]);
     }

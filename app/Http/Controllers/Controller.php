@@ -3,9 +3,12 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Contracts\Database\Eloquent\Builder;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Support\Facades\Lang;
+use Illuminate\Validation\ValidationException;
 
 abstract class Controller
 {
@@ -51,5 +54,26 @@ abstract class Controller
         $patron = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $texto).'%';
 
         return $consulta->whereRaw("{$consulta->getGrammar()->wrap($columna)} like ? escape '!'", [$patron], $boolean);
+    }
+
+    /**
+     * Guarda un registro con un campo unico. Dos peticiones simultaneas con el mismo valor (doble
+     * clic en "Guardar") pasan las dos la regla unique y la segunda choca con el indice de la base
+     * de datos: se responde 422 sobre ese campo, igual que si la regla lo hubiera detectado, y no 500.
+     *
+     * @template T
+     *
+     * @param  callable(): T  $guardar
+     * @return T
+     */
+    protected function guardarUnico(string $campo, callable $guardar): mixed
+    {
+        try {
+            return $guardar();
+        } catch (UniqueConstraintViolationException) {
+            $atributo = Lang::has("validation.attributes.{$campo}") ? __("validation.attributes.{$campo}") : $campo;
+
+            throw ValidationException::withMessages([$campo => __('validation.unique', ['attribute' => $atributo])]);
+        }
     }
 }
