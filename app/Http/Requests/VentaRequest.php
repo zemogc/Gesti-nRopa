@@ -2,8 +2,8 @@
 
 namespace App\Http\Requests;
 
-use App\Models\Venta;
 use Closure;
+use DateTimeImmutable;
 use Illuminate\Support\Carbon;
 use Throwable;
 
@@ -32,7 +32,8 @@ class VentaRequest extends ApiRequest
     private function noFutura(string $atributo, mixed $valor, Closure $fail): void
     {
         try {
-            $guardada = (new Venta)->fromDateTime($valor); // "Y-m-d H:i:s" tal como se guardaria
+            // El dia escrito, leido como la regla "date" (no fromDateTime: "20261202" lo toma como marca Unix, 1970)
+            $guardada = (new DateTimeImmutable((string) $valor))->format('Y-m-d');
         } catch (Throwable) {
             return; // No es una fecha: ya lo reporta la regla "date"
         }

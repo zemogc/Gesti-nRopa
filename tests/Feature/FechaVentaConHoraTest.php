@@ -60,8 +60,9 @@ class FechaVentaConHoraTest extends TestCase
 
     public function test_sigue_rechazando_fechas_futuras(): void
     {
-        // @253402300800 es el 1 de enero del ano 10000: comparado como texto ("10000-..." < "2026-...") pasaba
-        foreach (['2026-12-02', '2026-12-02T00:00:00', '2026-12-02T08:00:00+09:00', '@253402300800'] as $fecha) {
+        // @253402300800 es el 1 de enero del ano 10000: comparado como texto ("10000-..." < "2026-...") pasaba.
+        // "20261202" (sin guiones) el modelo lo toma como marca Unix (1970): tambien pasaba como no futura
+        foreach (['2026-12-02', '2026-12-02T00:00:00', '2026-12-02T08:00:00+09:00', '@253402300800', '20261202', 20261202] as $fecha) {
             $this->vender($fecha)
                 ->assertUnprocessable()
                 ->assertJsonValidationErrors('fecha_venta');
