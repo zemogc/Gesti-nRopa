@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\MovimientoStock;
 use App\Models\Producto;
 use App\Models\Venta;
+use DateTimeImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -166,6 +167,15 @@ class VentaService
         $producto->decrement('stock', $cantidad);
     }
 
+    /**
+     * El dia escrito en la fecha recibida, interpretado como lo hace la regla "date" (y el filtro de
+     * ventas). El modelo toma un valor numerico como marca Unix: "20261130" se guardaba en 1970.
+     */
+    private static function dia(string|int $fecha): string
+    {
+        return (new DateTimeImmutable((string) $fecha))->format('Y-m-d');
+    }
+
     private function completarDatos(array $datos, Producto $producto, ?string $precioUnitario = null): array
     {
         $precioUnitario ??= $producto->precio;
@@ -183,7 +193,7 @@ class VentaService
             'cliente_id' => $datos['cliente_id'],
             'cantidad' => $datos['cantidad'],
             'precio_unitario' => $precioUnitario,
-            'fecha_venta' => $datos['fecha_venta'] ?? now()->toDateString(),
+            'fecha_venta' => isset($datos['fecha_venta']) ? self::dia($datos['fecha_venta']) : now()->toDateString(),
             'total' => $total,
         ];
     }

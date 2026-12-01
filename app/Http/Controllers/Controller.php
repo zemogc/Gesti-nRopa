@@ -19,7 +19,9 @@ abstract class Controller
     {
         $request->validate([
             'por_pagina' => ['nullable', 'integer', 'min:1', 'max:100'],
-            'pagina' => ['nullable', 'integer', 'min:1'],
+            // Con mas, (pagina - 1) * por_pagina desborda el entero, el desplazamiento quedaba en 0
+            // y se devolvia la primera pagina como si fuera la pedida
+            'pagina' => ['nullable', 'integer', 'min:1', 'max:'.intdiv(PHP_INT_MAX, 100)],
         ]);
 
         $formatear = fn ($items) => $resource ? $resource::collection($items) : $items;
