@@ -70,6 +70,10 @@ class ProductosController extends Controller
     public function update(ProductoRequest $request, Producto $producto): JsonResponse
     {
         DB::transaction(function () use ($request, $producto) {
+            // Se relee con bloqueo, como al vender o reabastecer: el modelo del route binding puede
+            // estar desactualizado (una venta entre su carga y este punto) y el ajuste se calculaba
+            // contra un stock que ya no existia, descuadrando el saldo del kardex
+            $producto->setRawAttributes(Producto::lockForUpdate()->findOrFail($producto->getKey())->getAttributes(), true);
             $stockAnterior = $producto->stock;
             $producto->update($request->validated());
 
