@@ -9,6 +9,7 @@ use App\Models\Cliente;
 use App\Models\Producto;
 use App\Models\Venta;
 use App\Services\VentaService;
+use DateTimeImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -36,7 +37,9 @@ class VentasController extends Controller
         return response()->streamDownload(function () use ($ventas) {
             $salida = fopen('php://output', 'w');
             fwrite($salida, "\xEF\xBB\xBF");
-            fputcsv($salida, ['id', 'fecha', 'cliente', 'email', 'producto', 'sku', 'cantidad', 'total'], ';');
+            // Sin caracter de escape (''): con el de PHP por defecto (la barra invertida) un texto con \"
+            // no duplica la comilla, el campo se cierra antes y lo que sigue cae en otra celda (o formula)
+            fputcsv($salida, ['id', 'fecha', 'cliente', 'email', 'producto', 'sku', 'cantidad', 'total'], ';', '"', '');
 
             foreach ($ventas->lazy() as $venta) {
                 fputcsv($salida, [
@@ -48,7 +51,7 @@ class VentasController extends Controller
                     self::celdaSegura($venta->producto?->sku),
                     $venta->cantidad,
                     $venta->total,
-                ], ';');
+                ], ';', '"', '');
             }
 
             fclose($salida);
@@ -86,10 +89,9 @@ class VentasController extends Controller
 
     public function update(VentaRequest $request, Venta $venta): JsonResponse
     {
-        // En PATCH los campos no enviados conservan su valor actual
-        $datos = $request->validated() + $venta->only(['producto_id', 'cliente_id', 'cantidad']);
-
-        $venta = $this->ventas->actualizar($venta, $datos);
+        // En PATCH los campos no enviados conservan su valor actual: los completa el servicio con la
+        // venta ya bloqueada, no con la cargada aqui (puede haber cambiado en otra peticion)
+        $venta = $this->ventas->actualizar($venta, $request->validated());
 
         return response()->json(['venta' => new VentaResource($venta->load('producto', 'cliente'))]);
     }
@@ -111,11 +113,16 @@ class VentasController extends Controller
             'hasta' => ['nullable', 'date', 'after_or_equal:desde'],
         ]);
 
+        // La regla "date" admite "30-11-2026", "2026/11/30" o "2026-11-30T00:00:00": se comparaban como
+        // texto contra fecha_venta (YYYY-MM-DD) y el filtro devolvia otras ventas o ninguna. Con DateTime y
+        // no Carbon: Carbon trunca los anos de mas de 4 cifras ("@99999999999999" quedaba en el ano 843)
+        $dia = fn (string $fecha) => (new DateTimeImmutable($fecha))->format('Y-m-d');
+
         return $this->consulta()
             ->when($request->query('cliente_id'), fn ($query, $cliente) => $query->where('cliente_id', $cliente))
             ->when($request->query('producto_id'), fn ($query, $producto) => $query->where('producto_id', $producto))
-            ->when($request->query('desde'), fn ($query, $desde) => $query->whereDate('fecha_venta', '>=', $desde))
-            ->when($request->query('hasta'), fn ($query, $hasta) => $query->whereDate('fecha_venta', '<=', $hasta));
+            ->when($request->query('desde'), fn ($query, $desde) => $query->whereDate('fecha_venta', '>=', $dia($desde)))
+            ->when($request->query('hasta'), fn ($query, $hasta) => $query->whereDate('fecha_venta', '<=', $dia($hasta)));
     }
 
     private function consulta(): Builder
