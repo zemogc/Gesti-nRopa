@@ -13,6 +13,11 @@ use Illuminate\Validation\ValidationException;
  */
 class VentaService
 {
+    /**
+     * Maximo de productos.stock (columna INTEGER).
+     */
+    private const STOCK_MAXIMO = 2147483647;
+
     public function __construct(private readonly InventarioService $inventario) {}
 
     public function registrar(array $datos): Venta
@@ -34,22 +39,28 @@ class VentaService
     {
         return DB::transaction(function () use ($venta, $datos) {
             $venta = $this->bloquearVenta($venta);
+            // En PATCH los campos no enviados se toman de la venta bloqueada: con los de una copia
+            // anterior, editar solo el cliente revertia la cantidad que otra peticion acababa de cambiar
+            $datos += $venta->only(['producto_id', 'cliente_id', 'cantidad']);
             $cantidadAnterior = $venta->cantidad;
 
-            // Primero se devuelve el stock de la venta original y luego se descuenta el nuevo
             $anterior = $this->bloquearProducto($venta->producto_id);
-            $anterior->increment('stock', $cantidadAnterior);
-
             $mismoProducto = $anterior->id === (int) $datos['producto_id'];
-            $producto = $mismoProducto ? $anterior : $this->bloquearProducto($datos['producto_id']);
 
-            // Una venta existente de un producto ya desactivado se puede corregir,
-            // pero no se puede pasar a un producto inactivo
-            if (! $mismoProducto) {
+            if ($mismoProducto) {
+                // Con el mismo producto se aplica solo la diferencia: devolver la venta completa y
+                // volver a descontarla pasaba por un stock intermedio que podia desbordar la columna
+                $producto = $anterior;
+                $this->moverStock($producto, $cantidadAnterior, (int) $datos['cantidad']);
+            } else {
+                // Primero se devuelve el stock de la venta original y luego se descuenta el nuevo.
+                // Una venta existente de un producto ya desactivado se puede corregir,
+                // pero no se puede pasar a un producto inactivo
+                $this->moverStock($anterior, $cantidadAnterior, 0);
+                $producto = $this->bloquearProducto($datos['producto_id']);
                 $this->verificarActivo($producto);
+                $this->descontarStock($producto, (int) $datos['cantidad']);
             }
-
-            $this->descontarStock($producto, (int) $datos['cantidad']);
 
             // Si el producto no cambia se respeta el precio con el que se vendio originalmente
             $precioUnitario = $mismoProducto ? $venta->precio_unitario : null;
@@ -83,7 +94,7 @@ class VentaService
         DB::transaction(function () use ($venta) {
             $venta = $this->bloquearVenta($venta);
             $producto = $this->bloquearProducto($venta->producto_id);
-            $producto->increment('stock', $venta->cantidad);
+            $this->moverStock($producto, $venta->cantidad, 0);
 
             $this->inventario->registrar($producto, MovimientoStock::ANULACION, $venta->cantidad, ['venta_id' => $venta->id]);
 
@@ -103,6 +114,36 @@ class VentaService
     private function bloquearProducto(int|string $id): Producto
     {
         return Producto::lockForUpdate()->findOrFail($id);
+    }
+
+    /**
+     * Devuelve $devolver unidades y descuenta $descontar en un solo cambio de stock. Aplica el mismo
+     * tope que ProductoRequest y el reabastecimiento (columna INTEGER): si el stock se subio casi al
+     * maximo despues de la venta, devolverla daba 500 en MySQL (fuera de rango) en vez de 422.
+     */
+    private function moverStock(Producto $producto, int $devolver, int $descontar): void
+    {
+        $disponible = $producto->stock + $devolver;
+
+        if ($disponible < $descontar) {
+            throw ValidationException::withMessages([
+                'cantidad' => "Stock insuficiente para {$producto->nombre}. Disponible: {$disponible}.",
+            ]);
+        }
+
+        if ($disponible - $descontar > self::STOCK_MAXIMO) {
+            throw ValidationException::withMessages([
+                'cantidad' => "Devolver las unidades de la venta supera el stock maximo de {$producto->nombre}. Stock actual: {$producto->stock}.",
+            ]);
+        }
+
+        $diferencia = $devolver - $descontar;
+
+        if ($diferencia > 0) {
+            $producto->increment('stock', $diferencia);
+        } elseif ($diferencia < 0) {
+            $producto->decrement('stock', -$diferencia);
+        }
     }
 
     private function verificarActivo(Producto $producto): void
@@ -128,6 +169,14 @@ class VentaService
     private function completarDatos(array $datos, Producto $producto, ?string $precioUnitario = null): array
     {
         $precioUnitario ??= $producto->precio;
+        $total = round((float) $precioUnitario * (int) $datos['cantidad'], 2);
+
+        // ventas.total es decimal(14, 2): un total mayor daba 500 en MySQL en vez de 422
+        if ($total > 999999999999.99) {
+            throw ValidationException::withMessages([
+                'cantidad' => 'El total de la venta supera el maximo permitido (999.999.999.999,99).',
+            ]);
+        }
 
         return [
             'producto_id' => $producto->id,
@@ -135,7 +184,7 @@ class VentaService
             'cantidad' => $datos['cantidad'],
             'precio_unitario' => $precioUnitario,
             'fecha_venta' => $datos['fecha_venta'] ?? now()->toDateString(),
-            'total' => round((float) $precioUnitario * (int) $datos['cantidad'], 2),
+            'total' => $total,
         ];
     }
 }
