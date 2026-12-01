@@ -8,6 +8,7 @@ use App\Http\Resources\VentaResource;
 use App\Models\Cliente;
 use App\Models\Producto;
 use App\Models\Venta;
+use App\Rules\DiaNoAnteriorA;
 use App\Services\VentaService;
 use DateTimeImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -110,7 +111,7 @@ class VentasController extends Controller
     {
         $request->validate([
             'desde' => ['nullable', 'date'],
-            'hasta' => ['nullable', 'date', 'after_or_equal:desde'],
+            'hasta' => ['nullable', 'date', new DiaNoAnteriorA('desde')],
         ]);
 
         // La regla "date" admite "30-11-2026", "2026/11/30" o "2026-11-30T00:00:00": se comparaban como

@@ -16,6 +16,20 @@ class RechazarUtf8Invalido
 {
     public function handle(Request $request, Closure $next): Response
     {
+        // Un cuerpo JSON que no se puede decodificar (Latin-1, coma final...) Laravel lo toma como
+        // vacio: en PATCH todos los campos son opcionales y se respondia 200 sin cambiar nada
+        if ($request->isJson() && trim($request->getContent()) !== '') {
+            json_decode($request->getContent());
+
+            if (json_last_error() !== JSON_ERROR_NONE) {
+                throw ValidationException::withMessages([
+                    'entrada' => json_last_error() === JSON_ERROR_UTF8
+                        ? 'El cuerpo contiene caracteres que no son UTF-8 valido.'
+                        : 'El cuerpo no es un JSON valido.',
+                ]);
+            }
+        }
+
         $errores = [];
 
         foreach (Arr::dot($request->all()) as $campo => $valor) {

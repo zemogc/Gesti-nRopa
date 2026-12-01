@@ -4,6 +4,7 @@ namespace App\Http\Controllers\api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Venta;
+use App\Rules\DiaNoAnteriorA;
 use Carbon\CarbonPeriod;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -22,7 +23,7 @@ class ReporteVentasController extends Controller
         $request->validate([
             'agrupar' => ['nullable', 'in:dia,mes'],
             'desde' => ['nullable', 'date'],
-            'hasta' => ['nullable', 'date', 'after_or_equal:desde'],
+            'hasta' => ['nullable', 'date', new DiaNoAnteriorA('desde')],
         ]);
 
         $porMes = $request->query('agrupar') === 'mes';
