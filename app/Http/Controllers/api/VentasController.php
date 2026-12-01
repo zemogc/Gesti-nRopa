@@ -36,7 +36,9 @@ class VentasController extends Controller
         return response()->streamDownload(function () use ($ventas) {
             $salida = fopen('php://output', 'w');
             fwrite($salida, "\xEF\xBB\xBF");
-            fputcsv($salida, ['id', 'fecha', 'cliente', 'email', 'producto', 'sku', 'cantidad', 'total'], ';');
+            // Sin caracter de escape (''): con el de PHP por defecto (la barra invertida) un texto con \"
+            // no duplica la comilla, el campo se cierra antes y lo que sigue cae en otra celda (o formula)
+            fputcsv($salida, ['id', 'fecha', 'cliente', 'email', 'producto', 'sku', 'cantidad', 'total'], ';', '"', '');
 
             foreach ($ventas->lazy() as $venta) {
                 fputcsv($salida, [
@@ -48,7 +50,7 @@ class VentasController extends Controller
                     self::celdaSegura($venta->producto?->sku),
                     $venta->cantidad,
                     $venta->total,
-                ], ';');
+                ], ';', '"', '');
             }
 
             fclose($salida);

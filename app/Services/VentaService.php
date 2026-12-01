@@ -128,6 +128,14 @@ class VentaService
     private function completarDatos(array $datos, Producto $producto, ?string $precioUnitario = null): array
     {
         $precioUnitario ??= $producto->precio;
+        $total = round((float) $precioUnitario * (int) $datos['cantidad'], 2);
+
+        // ventas.total es decimal(14, 2): un total mayor daba 500 en MySQL en vez de 422
+        if ($total > 999999999999.99) {
+            throw ValidationException::withMessages([
+                'cantidad' => 'El total de la venta supera el maximo permitido (999.999.999.999,99).',
+            ]);
+        }
 
         return [
             'producto_id' => $producto->id,
@@ -135,7 +143,7 @@ class VentaService
             'cantidad' => $datos['cantidad'],
             'precio_unitario' => $precioUnitario,
             'fecha_venta' => $datos['fecha_venta'] ?? now()->toDateString(),
-            'total' => round((float) $precioUnitario * (int) $datos['cantidad'], 2),
+            'total' => $total,
         ];
     }
 }

@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\MovimientoStock;
 use App\Models\Producto;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Registra en el historial (kardex) cada cambio de stock de un producto.
@@ -37,6 +38,13 @@ class InventarioService
     public function reabastecer(Producto $producto, int $cantidad, ?int $proveedorId = null, ?string $nota = null): Producto
     {
         $producto->setRawAttributes(Producto::lockForUpdate()->findOrFail($producto->getKey())->getAttributes(), true);
+
+        // Mismo tope que ProductoRequest (columna INTEGER): por encima MySQL respondia 500 en vez de 422
+        if ($producto->stock + $cantidad > 2147483647) {
+            throw ValidationException::withMessages([
+                'cantidad' => "El stock resultante supera el maximo permitido. Stock actual: {$producto->stock}.",
+            ]);
+        }
 
         $producto->increment('stock', $cantidad, array_filter(['proveedor_id' => $proveedorId]));
 
