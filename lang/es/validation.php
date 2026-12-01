@@ -7,12 +7,16 @@
 
 return [
     'after_or_equal' => 'El campo :attribute debe ser una fecha posterior o igual a :date.',
+    // El SKU solo admite letras, numeros, guiones y guiones bajos (ProductoRequest)
+    'alpha_dash' => 'El campo :attribute solo puede contener letras, numeros, guiones y guiones bajos.',
     'before_or_equal' => 'El campo :attribute debe ser una fecha anterior o igual a :date.',
     'boolean' => 'El campo :attribute debe ser verdadero o falso.',
     'confirmed' => 'La confirmacion de :attribute no coincide.',
     'date' => 'El campo :attribute debe ser una fecha valida.',
     'email' => 'El campo :attribute debe ser un correo electronico valido.',
     'exists' => 'El :attribute seleccionado no existe.',
+    // Filtros con valores fijos: ?tipo= del kardex y ?agrupar= del reporte de ventas
+    'in' => 'El valor seleccionado en :attribute no es valido.',
     'integer' => 'El campo :attribute debe ser un numero entero.',
     'max' => [
         'array' => 'El campo :attribute no debe tener mas de :max elementos.',
@@ -40,6 +44,7 @@ return [
         'telefono' => 'telefono',
         'contacto' => 'contacto',
         'precio' => 'precio',
+        'sku' => 'SKU',
         'stock' => 'stock',
         'cantidad' => 'cantidad',
         'categoria_id' => 'categoria',

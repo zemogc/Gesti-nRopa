@@ -35,6 +35,7 @@ class VentaService
         return DB::transaction(function () use ($venta, $datos) {
             $venta = $this->bloquearVenta($venta);
             $cantidadAnterior = $venta->cantidad;
+            $this->bloquearEnOrden($venta->producto_id, $datos['producto_id']);
 
             // Primero se devuelve el stock de la venta original y luego se descuenta el nuevo
             $anterior = $this->bloquearProducto($venta->producto_id);
@@ -98,6 +99,18 @@ class VentaService
     private function bloquearVenta(Venta $venta): Venta
     {
         return Venta::lockForUpdate()->findOrFail($venta->getKey());
+    }
+
+    /**
+     * Bloquea los productos por id ascendente, el mismo orden en cualquier peticion. Al pasar una
+     * venta de A a B se bloqueaba A y luego B; si a la vez otra venta pasaba de B a A, cada
+     * transaccion esperaba la fila de la otra y MySQL abortaba una con un deadlock (500).
+     */
+    private function bloquearEnOrden(int|string ...$ids): void
+    {
+        foreach (collect($ids)->map(fn ($id) => (int) $id)->unique()->sort() as $id) {
+            $this->bloquearProducto($id);
+        }
     }
 
     private function bloquearProducto(int|string $id): Producto

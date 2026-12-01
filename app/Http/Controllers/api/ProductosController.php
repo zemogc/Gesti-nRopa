@@ -136,6 +136,8 @@ class ProductosController extends Controller
 
     private function consulta(): Builder
     {
-        return Producto::with('categoria', 'proveedor')->orderBy('nombre');
+        // El id desempata: las variantes de una prenda (tallas, colores) comparten nombre y, con
+        // LIMIT, MySQL puede ordenar los empates distinto en cada pagina (productos repetidos u omitidos)
+        return Producto::with('categoria', 'proveedor')->orderBy('nombre')->orderBy('id');
     }
 }

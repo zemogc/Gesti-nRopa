@@ -26,7 +26,9 @@ class ClientesController extends Controller
                 });
             })
             ->orderBy('apellido')
-            ->orderBy('nombre');
+            ->orderBy('nombre')
+            // Desempate para que la paginacion sea estable con clientes homonimos
+            ->orderBy('id');
 
         return $this->listar($request, $clientes, 'clientes');
     }

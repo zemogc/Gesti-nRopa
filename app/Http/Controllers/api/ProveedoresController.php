@@ -13,7 +13,8 @@ class ProveedoresController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        return $this->listar($request, Proveedor::orderBy('nombre'), 'proveedores');
+        // El nombre no es unico: el id desempata para que la paginacion sea estable
+        return $this->listar($request, Proveedor::orderBy('nombre')->orderBy('id'), 'proveedores');
     }
 
     public function store(ProveedorRequest $request): JsonResponse
