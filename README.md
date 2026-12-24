@@ -9,7 +9,7 @@
   <img src="https://img.shields.io/badge/MySQL-8.4-4479A1?logo=mysql&logoColor=white" alt="MySQL 8.4">
   <img src="https://img.shields.io/badge/SQLite-soportado-003B57?logo=sqlite&logoColor=white" alt="SQLite">
   <img src="https://img.shields.io/badge/Docker-listo-2496ED?logo=docker&logoColor=white" alt="Docker">
-  <img src="https://img.shields.io/badge/tests-73-2ea44f" alt="73 tests">
+  <img src="https://img.shields.io/badge/tests-111-2ea44f" alt="111 tests">
   <img src="https://img.shields.io/badge/licencia-MIT-blue" alt="Licencia MIT">
 </p>
 
@@ -93,7 +93,7 @@ Datos generados por el seeder de ejemplo y obtenidos de `GET /api/resumen` y `GE
 
 **Desarrollo**
 - **Docker** con MySQL 8.4: un comando y la API queda funcionando con datos de ejemplo.
-- **73 tests** de integración, estilo con Laravel Pint y dependencias sin vulnerabilidades conocidas (`composer audit`).
+- **111 tests** de integración, estilo con Laravel Pint y revisión de dependencias con `composer audit`.
 
 ## Arquitectura
 
@@ -429,10 +429,14 @@ tests/Feature/                # Tests de integración
 ## Tests y calidad
 
 ```bash
-composer test    # PHPUnit: 73 tests de integración (SQLite en memoria)
+composer test    # PHPUnit: 111 tests de integración (SQLite en memoria)
 composer lint    # Laravel Pint
 composer audit   # vulnerabilidades conocidas en dependencias
 ```
+
+La CI corre Pint y los tests, pero no `composer audit`: al 24 de diciembre de 2026 el `composer.lock` tiene versiones con avisos publicados
+(`nesbot/carbon` 3.15.1, `guzzlehttp/guzzle` 7.17.0 y `laravel/framework` 12.74.0); se corrigen con
+`composer update nesbot/carbon guzzlehttp/guzzle laravel/framework` y volviendo a correr los tests.
 
 Los tests siempre usan SQLite en memoria, también dentro de Docker, así que nunca tocan la base de desarrollo. Cubren el CRUD de cada recurso, validaciones, el control de stock en ventas (incluido el cambio de producto y el precio histórico), el kardex, los reportes, la exportación CSV, la autenticación, la paginación y el límite de peticiones.
 
