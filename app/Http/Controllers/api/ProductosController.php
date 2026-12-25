@@ -29,6 +29,7 @@ class ProductosController extends Controller
             'activo' => ['nullable', 'boolean'],
             'buscar' => ['nullable', 'string', 'max:100'], // ?buscar[]=x daba 500 (Array to string)
             'talla' => ['nullable', 'string'],
+            'color' => ['nullable', 'string', 'max:30'],
             // "?stock_bajo=abc" se volvia 0 y el listado traia solo los agotados sin avisar
             'stock_bajo' => ['nullable', 'integer', 'min:0', 'max:2147483647'],
         ]);
@@ -40,7 +41,12 @@ class ProductosController extends Controller
                 fn ($query) => $this->contiene($query, 'nombre', $buscar)->orWhere('sku', mb_strtoupper($buscar))
             ))
             ->when($request->query('talla'), fn ($query, $talla) => $query->where('talla', mb_strtoupper($talla)))
-            ->when($request->query('color'), fn ($query, $color) => $query->where('color', $color))
+            // El color se guarda tal como se escribio ("Negro"): con where('color', ...) "?color=negro" no lo
+            // encontraba en SQLite. LIKE sin comodines compara el texto completo sin distinguir mayusculas
+            ->when($request->query('color'), fn ($query, $color) => $query->whereRaw(
+                "{$query->getGrammar()->wrap('color')} like ? escape '!'",
+                [str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $color)]
+            ))
             ->when($request->query('categoria_id'), fn ($query, $categoria) => $query->where('categoria_id', $categoria))
             ->when($request->query('proveedor_id'), fn ($query, $proveedor) => $query->where('proveedor_id', $proveedor))
             ->when($request->filled('stock_bajo'), fn ($query) => $query->stockBajo($request->integer('stock_bajo')));
