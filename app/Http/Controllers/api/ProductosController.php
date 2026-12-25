@@ -29,6 +29,8 @@ class ProductosController extends Controller
             'activo' => ['nullable', 'boolean'],
             'buscar' => ['nullable', 'string', 'max:100'], // ?buscar[]=x daba 500 (Array to string)
             'talla' => ['nullable', 'string'],
+            // "?stock_bajo=abc" se volvia 0 y el listado traia solo los agotados sin avisar
+            'stock_bajo' => ['nullable', 'integer', 'min:0', 'max:2147483647'],
         ]);
 
         $productos = $this->consulta()

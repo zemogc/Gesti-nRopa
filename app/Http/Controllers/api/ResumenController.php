@@ -16,7 +16,10 @@ class ResumenController extends Controller
      */
     public function __invoke(Request $request): JsonResponse
     {
-        $stockMinimo = $request->integer('stock_minimo', 5);
+        // Con integer() a secas "?stock_minimo=abc" y "?stock_minimo=" se volvian 0: la alerta salia
+        // vacia (o solo con los agotados) sin avisar que el parametro estaba mal o que faltaba
+        $request->validate(['stock_minimo' => ['nullable', 'integer', 'min:0', 'max:2147483647']]);
+        $stockMinimo = $request->filled('stock_minimo') ? $request->integer('stock_minimo') : 5;
 
         $masVendidos = Venta::query()
             ->selectRaw('producto_id, SUM(cantidad) as unidades, SUM(total) as ingresos')
